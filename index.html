@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tent layout planner</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fbf5e9;--ink:#2b2419;--soft:#6b5d47;--rule:#d9c9a9;--fill:#f1e6cf;--lawn:#e7d8b9;--main:#5b4227;--onmain:#fff;--bad:#b3202a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Figtree,"Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--rule);background:var(--bg);border-radius:8px;min-height:40px;padding:0 12px;font-weight:600}
+button:hover:not(:disabled){background:var(--fill)}button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--main);color:var(--onmain);border-color:transparent}button.main:hover:not(:disabled){background:var(--main);filter:brightness(1.1)}
+:focus-visible{outline:3px solid #e88a1a;outline-offset:2px}
+h1{font-size:24px;line-height:1.1;margin:0}h2{font-size:17px;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{display:grid;grid-template-columns:clamp(290px,30vw,370px) minmax(0,1fr);height:100%}
+#panel{overflow-y:auto;border-right:1px solid var(--rule);display:flex;flex-direction:column}
+#panel section{padding:16px 18px;border-bottom:1px solid var(--rule)}
+#panel header{padding:18px 18px 4px}
+.nl{display:block;margin:14px 0 4px;font-weight:600}#name{width:100%;min-height:42px;border:1px solid var(--rule);border-radius:8px;background:#fff;padding:0 12px}.files{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+#panel header{padding-bottom:16px;border-bottom:1px solid var(--rule)}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.seg button{height:auto;padding:10px;text-align:left;line-height:1.3}.seg small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+.seg [aria-pressed=true]{border-color:var(--main);box-shadow:inset 0 0 0 1px var(--main);background:var(--fill)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.row label,.row>span:first-child{flex:1}
+.num{display:grid;grid-template-columns:40px 58px 40px;border:1px solid var(--rule);border-radius:8px;overflow:hidden;flex:none}
+.num button{border:0;border-radius:0;padding:0;font-size:20px;font-weight:500}
+.num input{border:0;border-inline:1px solid var(--rule);background:none;text-align:center;width:100%;appearance:textfield;-moz-appearance:textfield;padding:0;font-size:16px}
+.num input::-webkit-inner-spin-button{appearance:none;margin:0}.num:focus-within{outline:2px solid var(--main)}
+.tile{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:8px 12px;height:auto;min-height:68px;text-align:left;border-style:dashed;border-width:2px;touch-action:none;cursor:grab;background:var(--fill);user-select:none;-webkit-user-select:none}
+.tile:disabled{border-style:solid}.tile svg{width:54px;height:50px;flex:none;pointer-events:none}.tile small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.note{font-size:14px;color:var(--soft);margin:8px 0 0}.note.warn{color:var(--bad);font-weight:600}
+.chk{display:flex;gap:10px;align-items:center;min-height:40px;margin-top:4px}.chk input{width:20px;height:20px;accent-color:var(--main);flex:none}
+input[type=range]{width:100%;height:36px;accent-color:var(--main);margin:0}
+.big{font-weight:700;font-size:19px}
+#barlist>div+div{border-top:1px solid var(--rule);margin-top:14px;padding-top:12px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.link{border:0;padding:0 6px;color:var(--bad);background:none}
+#ghost{position:fixed;pointer-events:none;z-index:9;transform:translate(-50%,-50%);opacity:.85;display:none}
+</style>
+<div id="app">
+<aside id="panel">
+<header><h1>Tent layout planner</h1><label for="name" class="nl">Design name</label><input id="name" type="text" maxlength="50" autocomplete="off" placeholder="For example: Garden party"><div class="files"><button id="open">Open design</button><button id="keep">Save design</button><input type="file" id="file" accept=".json,application/json" hidden aria-label="Design file"></div></header>
+<section aria-label="Tent"><h2>Tent</h2>
+<div class="seg"><button id="tentA" aria-pressed="true">Tent A<small>3 poles<br>25.6 × 13.6 m</small></button><button id="tentB" aria-pressed="false">Tent B<small>2 poles<br>19.46 × 13.7 m</small></button></div></section>
+<section aria-label="Table spacing"><div class="head"><h2><label for="gap">Space between seated tables</label></h2><output id="gapv" class="big" for="gap"></output></div>
+<input type="range" id="gap" min="0" max="300" step="5"><p class="note">Measured from chair to chair. Dotted lines may touch but not cross.</p></section>
+<section aria-label="Round tables"><h2>Round tables</h2><div id="f-round"></div><p class="note" id="n-round"></p><button class="tile" id="t-round" data-tile="round"></button></section>
+<section aria-label="Rectangular tables"><h2>Rectangular tables</h2><div id="f-rect"></div><label class="chk" for="heads"><input type="checkbox" id="heads">Seats at the heads (both ends)</label><p class="note" id="n-rect"></p><button class="tile" id="t-rect" data-tile="rect"></button></section>
+<section aria-label="Standing tables"><h2>Standing tables</h2><div id="f-standing"></div><div class="row"><label for="sgap">Space between them</label><output id="sgapv" class="big" for="sgap"></output></div><input type="range" id="sgap" min="0" max="300" step="5"><p class="note" id="n-standing"></p><button class="tile" id="t-standing" data-tile="standing"></button></section>
+<section aria-label="Stage"><h2>Stage</h2><div id="f-stage"></div><button class="tile" id="t-stage" data-tile="stage"></button></section>
+<section aria-label="Bars"><h2>Bars</h2><div id="barlist"></div><button id="addbar" style="width:100%;margin-top:14px">+ Add another bar</button></section>
+<section aria-label="Dance floor"><h2>Dance floor</h2><div id="f-dance"></div><button class="tile" id="t-dance" data-tile="dance"></button></section>
+<section aria-label="Extras"><h2>Gift table</h2><div id="f-gift"></div><button class="tile" id="t-gift" data-tile="gift"></button><h2 style="margin-top:22px">Cake table</h2><div id="f-cake"></div><button class="tile" id="t-cake" data-tile="cake"></button></section>
+</aside>
+<style>
+#work{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100%;overflow:hidden}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;align-items:center;border-bottom:1px solid var(--rule)}
+.tools .sp{flex:1}.grp{display:flex;gap:4px;align-items:center}.grp button{padding:0 10px}
+.tools .big{margin-right:6px}
+#stagebox{--ln:#2b2419;position:relative;background:var(--lawn);min-height:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;display:block;cursor:grab;outline-offset:-4px}
+#cv [data-id]{cursor:move}#cv [data-rot]{cursor:grab}
+#msg{position:absolute;left:12px;right:172px;bottom:12px;display:flex;pointer-events:none}
+#msg div{background:#2b2419;color:#fff;border-radius:8px;padding:8px 14px;font-weight:600;font-size:15px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+#msg div:empty{display:none}#msg div.err{background:#a81c25}#msg div.warn{background:#ffb21a;color:#2b2419}#msg button{pointer-events:auto;color:#2b2419;background:#fff;border:0;min-height:36px}
+#zoom{position:absolute;right:12px;bottom:12px;display:flex;gap:4px}
+#foot{border-top:1px solid var(--rule);padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;min-height:58px;font-size:15px}
+#foot .sp{flex:1}#info{flex:1 1 220px}
+#view{display:flex;flex-wrap:wrap;gap:0 16px}#view label{display:flex;gap:7px;align-items:center;min-height:36px}#view input{width:18px;height:18px;accent-color:var(--main)}
+#sel{display:flex;gap:4px;flex-wrap:wrap}[hidden]{display:none!important}
+@media(max-width:640px){html,body{height:auto}#app{display:block;height:auto}#work{height:88vh;height:88svh}#panel{border:0;overflow:visible}#app{display:flex;flex-direction:column}#work{order:-1}}
+</style>
+<main id="work">
+<div class="tools"><span id="count" class="big"></span>
+<span class="grp"><button id="undo" title="Ctrl+Z">Undo</button><button id="redo" title="Ctrl+Shift+Z">Redo</button></span>
+<span class="grp"><button id="fill" class="main">Place the rest</button><button id="clear">Clear</button></span><span class="sp"></span>
+<span class="grp" id="exp"><span>Export</span><button id="xpng">PNG</button><button id="xjpg">JPEG</button><button id="xsvg">SVG</button></span></div>
+<div id="stagebox"><svg id="cv" tabindex="0" role="application" aria-label="Tent floor plan. Click an item to select it, arrow keys move it, R rotates it, Delete takes it out."></svg>
+<div id="msg" role="status"><div id="msgin"></div></div>
+<div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit">Fit</button></div></div>
+<div id="foot"><span id="info"></span><span id="sel" hidden><button id="r9">Rotate 90°</button><button id="rl" aria-label="Rotate left 15 degrees">−15°</button><button id="rr" aria-label="Rotate right 15 degrees">+15°</button><button id="dup">Duplicate</button><button id="del">Take out</button></span>
+<span id="view"><label for="v-gap"><input type="checkbox" id="v-gap">Spacing</label><label for="v-edge"><input type="checkbox" id="v-edge">50 cm edge</label><label for="v-dim"><input type="checkbox" id="v-dim">Sizes</label><label for="v-snap"><input type="checkbox" id="v-snap">Snap to 10 cm</label></span></div>
+</main></div><div id="ghost"></div>
+<script>
+{
+const $=i=>document.getElementById(i),EDGE=500,CH=450,CG=50,CD=CH+CG,KEY='tent-layout-planner-1';
+const isR=k=>k==='round'||k==='standing'||k==='cake',isT=k=>k==='round'||k==='standing'||k==='rect',seated=k=>k==='round'||k==='rect',m2=v=>(v/1000).toFixed(2)+' m',mm=v=>+(v/1000).toFixed(2);
+// ---------- tents, in millimetres, centred on 0,0
+const TENTS={};
+{ // Tent A: three poles. Ends are four equal 2419 mm chords, sides six bays.
+  const f=t=>Math.sin(2*t)/Math.sin(t/2)-Math.hypot(6800,5800)/2419;let lo=.1,hi=1;
+  for(let i=0;i<80;i++){const c=(lo+hi)/2;f(c)>0?lo=c:hi=c}
+  const b=Math.atan2(5800,6800),P=[[0,0]];
+  for(let k=0;k<4;k++){const a=b+(k-1.5)*lo,q=P[k];P.push([q[0]+2419*Math.cos(a),q[1]+2419*Math.sin(a)])}
+  const Q=P.map(p=>{const h=Math.hypot(p[0],p[1]-5800);return[p[0],p[1],p[0]/h,(p[1]-5800)/h]});
+  for(let k=1;k<6;k++)Q.push([6800,5800+7000/3*k,1,0]);
+  const R=[...Q,...Q.slice(0,5).reverse().map(p=>[p[0],25600-p[1],p[2],-p[3]])];
+  const full=[...R,...R.slice(1,-1).reverse().map(p=>[-p[0],p[1],-p[2],p[3]])].map(p=>[p[0],p[1]-12800,p[2],p[3]]);
+  const I=full.map(p=>[p[0]-p[2]*110,p[1]-p[3]*110]),edge=[];
+  I.forEach((a,i)=>{const c=I[(i+1)%I.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]),n=[-(c[1]-a[1])/L,(c[0]-a[0])/L];
+    for(let t=0;t<1;t+=1/6){const s=190*(1-(2*t-1)**2);edge.push([a[0]+(c[0]-a[0])*t+n[0]*s,a[1]+(c[1]-a[1])*t+n[1]*s])}});
+  TENTS.A={name:'Tent A',edge,posts:full,guys:full.map(p=>[p[0],p[1],p[0]+p[2]*1225,p[1]+p[3]*1225]),poles:[[0,-7000],[0,0],[0,7000]],pr:345,seams:[[-6500,-3500,6500,-3500],[-6500,3500,6500,3500]],w:25600,h:13600,out:1225};
+  // drawn upright above, then turned a quarter so both tents lie horizontally
+  const T=TENTS.A,q=(x,y)=>[y,-x];T.edge=T.edge.map(p=>q(...p));T.poles=T.poles.map(p=>q(...p));T.posts=T.posts.map(p=>q(p[0],p[1]));T.guys=T.guys.map(g=>[...q(g[0],g[1]),...q(g[2],g[3])]);T.seams=T.seams.map(g=>[...q(g[0],g[1]),...q(g[2],g[3])]);
+  // Tent B: two poles. Radius 6.85 m, seven equal sides per end, poles 6.10 m apart.
+  const r=6850,s=Math.PI/7,V=[],G=[];
+  for(const g of[1,-1])for(let k=0;k<8;k++){const p=[g*(3050+r*Math.sin(k*s)),-g*r*Math.cos(k*s)];V.push(p);
+    for(const a of k===2||k===5?[k*s-s/2,k*s+s/2]:[k*s])G.push([p[0],p[1],p[0]+g*2170*Math.sin(a),p[1]-g*2170*Math.cos(a)])}
+  G.push([0,-r,0,-r-2170],[0,r,0,r+2170]);
+  TENTS.B={name:'Tent B',edge:V,posts:[...V,[0,r],[0,-r]],guys:G,poles:[[-3050,0],[3050,0]],pr:170,seams:[],w:6100+2*r*Math.cos(s/2),h:13700,out:2170};
+}
+// ---------- state
+const fresh=()=>({v:2,name:'',tent:'A',gap:1000,sgap:500,standing:{count:0,people:4,dia:800},round:{count:8,people:6,dia:1500},rect:{count:2,people:8,w:2400,d:900,heads:true},stage:{w:4000,d:2500},dance:{w:5000,d:5000},gift:{w:1800,d:800},cake:{dia:900},bars:[{id:'b1',w:2800,d:1000}],items:{A:[],B:[]},next:2,view:{gap:true,edge:true,dim:true,snap:true}});
+let S=fresh(),sel=null,hist=[],hi=-1,drag=null,view=null,timer=0;
+const items=()=>S.items[S.tent],tent=()=>TENTS[S.tent],spec=it=>it.k==='bar'?S.bars.find(b=>b.id===it.b):S[it.k];
+const left=(k,b)=>k==='bar'?(items().some(i=>i.b===b)?0:1):(isT(k)?S[k].count:1)-items().filter(i=>i.k===k).length;
+const pristine=()=>JSON.stringify(S);
+function save(){try{localStorage.setItem(KEY,pristine())}catch{}window.claude?.hot?.snapshot?.(()=>JSON.parse(pristine()))}
+function commit(){const j=pristine();if(j!==hist[hi]){hist=hist.slice(0,hi+1);hist.push(j);if(hist.length>150)hist.shift();hi=hist.length-1}save();draw()}
+function go(d){if(!hist[hi+d])return;hi+=d;S=JSON.parse(hist[hi]);sel=null;save();fields();draw()}
+// ---------- geometry
+function size(it){const s=spec(it);if(it.k==='cake')return[s.dia,s.dia];if(isR(it.k))return[s.dia+2*CD,s.dia+2*CD];
+  if(it.k==='rect'){const h=s.heads?Math.min(2,s.people):0;return[s.w+(h?2*CD:0),s.d+(s.people>h?2*CD:0)]}return[s.w,s.d]}
+function foot(it){const[w,d]=size(it),R=Math.hypot(w,d)/2;if(isR(it.k))return{p:[[it.x,it.y]],r:w/2,R:w/2,c:[it.x,it.y]};
+  const a=it.a*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+  return{p:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[it.x+i*w/2*c-j*d/2*s,it.y+i*w/2*s+j*d/2*c]),r:0,R,c:[it.x,it.y]}}
+function near(p,a,b){const x=b[0]-a[0],y=b[1]-a[1],l=x*x+y*y,t=l?Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*y)/l)):0;return[a[0]+t*x,a[1]+t*y]}
+const len=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),cr=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
+function inside(p,P){let r=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if(a[1]>p[1]!==b[1]>p[1]&&p[0]<(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1])+a[0])r=!r}return r}
+function overlap(A,B){for(const P of[A,B])for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],L=len(a,b),n=[(b[1]-a[1])/L,(a[0]-b[0])/L],f=Q=>{const v=Q.map(p=>p[0]*n[0]+p[1]*n[1]);return[Math.min(...v),Math.max(...v)]},[u,v]=f(A),[x,y]=f(B);if(v-x<1||y-u<1)return false}return true} // 1 mm tolerance, so items may sit flush
+function between(A,B,solid=true){ // shortest distance between two outlines, with the two points
+  if(solid&&(A.length>2&&B.length>2?overlap(A,B):(B.length>2&&inside(A[0],B))||(A.length>2&&inside(B[0],A))))return{d:-1,p:A[0],q:A[0]};
+  let o={d:1e9};const n=A.length,m=B.length;
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=A[i],b=A[(i+1)%n],c=B[j],e=B[(j+1)%m];
+    if(n>1&&cr(a,b,c)*cr(a,b,e)<0&&!solid&&cr(c,e,a)*cr(c,e,b)<0)return{d:-1,p:a,q:a};
+    let q=near(a,c,e),d=len(a,q);if(d<o.d)o={d,p:a,q};
+    if(n>1){q=near(c,a,b);d=len(c,q);if(d<o.d)o={d,p:q,q:c}}}
+  return o}
+// each table brings half its own spacing; that half is its dotted line
+const gapOf=k=>k==='standing'?S.sgap:seated(k)?S.gap:0,need=(a,b)=>(gapOf(a.k)+gapOf(b.k))/2;
+const edgeGap=f=>inside(f.c,tent().edge)?between(f.p,tent().edge,false).d-f.r:-1;
+function why(it,skip){const f=foot(it),t=tent();
+  if(!inside(f.c,t.edge))return'Outside the tent';
+  for(const o of items()){if(o===it||o.id===it.id||skip?.(o))continue;const g=foot(o),n=need(it,o);if(len(f.c,g.c)-f.R-g.R>=n)continue;
+    if(between(f.p,g.p).d-f.r-g.r<n-.5)return isT(it.k)&&isT(o.k)?`These tables need ${mm(n)} m between them`:`Too close to ${nameOf(o).toLowerCase()}`}
+  if(edgeGap(f)<EDGE-.5)return'Keep 50 cm from the tent edge';
+  return''}
+// which items to flag: the selected one if it is the cause, otherwise tables before stage, bars and dance floor
+function clashes(){const L=items().filter(i=>why(i)),s=L.find(i=>i.id===sel);return L.filter(i=>i===s||!(s&&!why(i,o=>o===s))&&!(!isT(i.k)&&!why(i,o=>isT(o.k))))}
+// poles only warn: people may place there, automatic placing still avoids them
+const onPole=it=>{const f=foot(it),t=tent();return t.poles.some(p=>len(p,f.c)<f.R+t.pr&&between(f.p,[p]).d-f.r<t.pr-.5)};
+const free=it=>!why(it)&&!onPole(it);
+const poleMsg=()=>{const L=items().filter(onPole).map(nameOf);return L.length?(L.length>3?`${L.length} items are`:L.join(', ').replace(/, ([^,]*)$/,' and $1')+(L.length>1?' are':' is'))+' on a centre pole':''};
+function settle(it,x,y,max=900,strict){const no=()=>why(it)||(strict&&onPole(it)?'On a centre pole':'');const g=S.view.snap?100:1;x=Math.round(x/g)*g;y=Math.round(y/g)*g;it.x=x;it.y=y;const w=no();if(!w)return'';
+  for(let r=50;r<=max;r+=50)for(let k=0;k<32;k++){it.x=x+r*Math.cos(k*Math.PI/16);it.y=y+r*Math.sin(k*Math.PI/16);if(!no())return''}
+  it.x=x;it.y=y;return w}
+function nameOf(it){if(it.k==='standing')return'Standing table '+(items().filter(i=>i.k==='standing').indexOf(it)+1||'');if(isT(it.k))return'Table '+(items().filter(i=>seated(i.k)).indexOf(it)+1||'');
+  if(it.k==='bar'){const i=S.bars.findIndex(b=>b.id===it.b);return S.bars.length>1?'Bar '+(i+1):'Bar'}return{stage:'Stage',dance:'Dance floor',gift:'Gift table',cake:'Cake table'}[it.k]}
+const make=(k,b)=>({id:'i'+S.next++,k,...(b?{b}:{}),x:0,y:0,a:0});
+// ---------- automatic placing
+function scan(it,score,step=200){const t=tent(),L=[];for(let y=-t.h/2;y<=t.h/2;y+=step)for(let x=-Math.floor(t.w/2/step)*step;x<=t.w/2;x+=step)L.push([score(x,y),x,y]);
+  L.sort((a,b)=>a[0]-b[0]);for(const[,x,y]of L){it.x=x;it.y=y;if(free(it))return true}return false}
+function placeOne(k,b){const it=make(k,b),t=tent(),st=items().find(i=>i.k==='stage');let ok;
+  // both tents' long axis runs across
+  const along=x=>x,side=(x,y)=>Math.abs(y),end=t.w/2;
+  if(!isR(k)&&k!=='gift')it.a=90;
+  if(k==='stage')ok=scan(it,(x,y)=>along(x,y)+end+side(x,y)*3);
+  else if(k==='dance')ok=scan(it,(x,y)=>(st?Math.hypot(x-st.x,y-st.y):Math.hypot(x,y))+side(x,y)*4);
+  else if(k==='cake'){const f=items().find(i=>i.k==='dance')||{x:0,y:0};ok=scan(it,(x,y)=>Math.hypot(x-f.x,y-f.y),100)}
+  else if(k==='gift')ok=scan(it,(x,y)=>along(x,y)+end-side(x,y)*2,100);
+  else if(k==='bar')ok=scan(it,(x,y)=>end-along(x,y)+side(x,y)*3);
+  else{const o=items().find(i=>i.k===k),[w,d]=size(it);it.a=o?o.a:0;
+    if(o){const c=[];for(let i=-14;i<15;i++)for(let j=-14;j<15;j++)c.push([o.x+i*(w+gapOf(k)),o.y+j*(d+gapOf(k))]);
+      if(o.a%180)c.forEach(p=>{const x=p[0]-o.x;p[0]=o.x+(p[1]-o.y);p[1]=o.y+x});
+      c.sort((a,b)=>len(a,[o.x,o.y])-len(b,[o.x,o.y]));ok=c.some(p=>{it.x=p[0];it.y=p[1];return free(it)})}
+    for(const a of k==='rect'?[it.a,(it.a+90)%180]:[0]){if(ok)break;it.a=a;ok=scan(it,(x,y)=>along(x,y)*10+x+y,150)}}
+  if(ok)items().push(it);return ok?it:null}
+function grid(k,n){ // try many regular grids and keep the one that seats the most
+  const df=items().find(i=>i.k==='dance'),f=df?[df.x,df.y]:[0,0];let best=[],top=-1e9,t=tent();const it=make(k),[W,D]=size(it);
+  for(const a of k==='rect'?[0,90]:[0]){it.a=a;const px=(a?D:W)+gapOf(k),py=(a?W:D)+gapOf(k);
+    for(const st of[0,1]){const qy=st&&isR(k)?py*Math.sqrt(3)/2:py;
+    for(let ox=0;ox<1;ox+=.125)for(let oy=0;oy<1;oy+=.125){const L=[];
+      for(let r=-Math.ceil(t.h/2/qy)-1;r*qy<t.h/2+qy;r++)for(let c=-Math.ceil(t.w/2/px)-1;c*px<t.w/2+px;c++){it.x=(c+ox+(st&&r&1?.5:0))*px;it.y=(r+oy)*qy;if(free(it))L.push([it.x,it.y,a])}
+      // prefer spots near the dance floor that mirror each other across the tent
+      L.sort((p,q)=>len(p,f)-len(q,f));const pick=L.slice(0,n),ax=1,odd=pick.filter(p=>!pick.some(q=>Math.abs(q[ax]+p[ax])<20&&Math.abs(q[1-ax]-p[1-ax])<20)).length;
+      const sc=pick.length*1e6-odd*4e3-pick.reduce((z,p)=>z+len(p,f),0)/(n||1);if(pick.length&&sc>top){top=sc;best=pick}}}}
+  for(const[x,y,a]of best)items().push({...make(k),x:Math.round(x),y:Math.round(y),a})}
+function fill(){let miss=[];const T=(n,k)=>n&&miss.push(n+' '+k+(n>1&&!k.endsWith('s')?'s':''));
+  if(left('stage'))placeOne('stage')||T(1,'stage');if(left('dance'))placeOne('dance')||T(1,'dance floor');
+  for(const b of S.bars)if(left('bar',b.id))placeOne('bar',b.id)||T(1,'bar');
+  for(const k of['rect','round','standing']){if(left(k)>0)grid(k,left(k));while(left(k)>0&&placeOne(k));T(Math.max(0,left(k)),k==='rect'?'rectangular table':k+' table')}
+  for(const k of['cake','gift'])if(left(k))placeOne(k)||T(1,k+' table');
+  return miss}
+// ---------- drawing
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),n1=v=>+v.toFixed(1),FONT='font-family="Figtree,Helvetica,Arial,sans-serif"';
+const C={round:'#f6cf5b',rect:'#f3a65a',standing:'#63b5a8',chair:'#fff6dc',stage:'#46437a',dance:'#f4b8c0',bar:'#8a4b32',gift:'#4a72a6',cake:'#d9bfe3',ink:'#2b2419',bad:'#d3202b',halo:'#1f56c4'};
+const txt=(x,y,s,o='')=>`<text x="${n1(x)}" y="${n1(y)}" text-anchor="middle" ${FONT} fill="${C.ink}" ${o}>${esc(s)}</text>`;
+function body(it,bad,warn){const s=spec(it),fl=warn?'url(#pole-warning)':C[it.k],st=`stroke="${bad?C.bad:warn?'#d65a00':C.ink}" stroke-width="${bad?60:warn?70:28}"`,ch=(x,y,a)=>`<rect x="${-CH/2}" y="${-CH/2}" width="${CH}" height="${CH}" rx="90" fill="${C.chair}" stroke="${C.ink}" stroke-width="20" transform="translate(${n1(x)} ${n1(y)}) rotate(${n1(a)})"/>`;let o='';
+  if(it.k==='cake'){const R=s.dia/2;o=`<circle r="${R}" fill="${fl}" ${st}/>`;for(let i=0;i<14;i++){const r=i*Math.PI/7;o+=`<circle cx="${n1(R*.7*Math.sin(r))}" cy="${n1(R*.7*Math.cos(r))}" r="${n1(R*.17)}" fill="#fff" stroke="${C.ink}" stroke-width="10"/>`}return o+`<circle r="${n1(R*.7)}" fill="#fff"/><circle r="${n1(R*.56)}" fill="none" stroke="#c0608a" stroke-width="${n1(R*.05)}"/>`}
+  if(it.k==='standing'){for(let i=0;i<s.people;i++){const r=i*2*Math.PI/s.people,R=s.dia/2+CG+CH/2;o+=`<circle cx="${n1(R*Math.sin(r))}" cy="${n1(-R*Math.cos(r))}" r="170" fill="#d8f0ec" stroke="${C.ink}" stroke-width="20"/>`}return o+`<circle r="${s.dia/2}" fill="${fl}" ${st}/>`}
+  if(it.k==='round'){for(let i=0;i<s.people;i++){const a=i*360/s.people,r=a*Math.PI/180,R=s.dia/2+CG+CH/2;o+=ch(R*Math.sin(r),-R*Math.cos(r),a)}return o+`<circle r="${s.dia/2}" fill="${fl}" ${st}/>`}
+  if(it.k==='rect'){const h=s.heads?Math.min(2,s.people):0,m=s.people-h,X=s.w/2+CG+CH/2,Y=s.d/2+CG+CH/2;if(h)o+=ch(-X,0,0);if(h>1)o+=ch(X,0,0);
+    [[Math.ceil(m/2),-Y],[Math.floor(m/2),Y]].forEach(([k,y])=>{for(let i=0;i<k;i++)o+=ch(((i+.5)/k-.5)*s.w,y,0)})}
+  o+=`<rect x="${-s.w/2}" y="${-s.d/2}" width="${s.w}" height="${s.d}" fill="${fl}" ${st}/>`;
+  if(it.k==='gift'&&!warn)for(const x of[-1,1])o+=`<rect x="${n1(x*s.w*.43-s.w*.02)}" y="${-s.d/2+14}" width="${n1(s.w*.04)}" height="${s.d-28}" fill="#f6cf5b"/>`;
+  if(it.k==='dance'){let g='';for(let x=1000;x<s.w;x+=1000)g+=`M${x-s.w/2} ${-s.d/2}V${s.d/2}`;for(let y=1000;y<s.d;y+=1000)g+=`M${-s.w/2} ${y-s.d/2}H${s.w/2}`;o+=`<path d="${g}" stroke="#fff" stroke-width="30" fill="none" opacity=".8"/>`}
+  return o}
+function item(it,bad){const warn=onPole(it),hl=warn?'stroke="#fff3cf" stroke-width="110" stroke-linejoin="round" paint-order="stroke" ':'';const s=spec(it);let a=((it.a%180)+180)%180;if(a>90)a-=180;const lie=!isT(it.k)&&Math.abs(a)>45&&s.d>=2000,up=(lie?0:a)-it.a,tw=lie?s.d:s.w,th=lie?s.w:s.d;let t;
+  if(it.k==='standing'){const z=Math.min(420,s.dia*.5);t=txt(0,z*.35,'S'+nameOf(it).slice(15),hl+`font-size="${n1(z)}" font-weight="700" transform="rotate(${-it.a})"`)}
+  else if(it.k==='cake'){const z=s.dia*.36;t=txt(0,z*.35,'Cake',`stroke="#fff" stroke-width="${n1(z*.3)}" stroke-linejoin="round" paint-order="stroke" `+`font-size="${n1(z)}" font-weight="700" transform="rotate(${-it.a})"`)}
+  else if(isT(it.k))t=txt(0,170,nameOf(it).slice(6),hl+`font-size="480" font-weight="700" transform="rotate(${-it.a})"`);
+  else{const f=it.k==='dance'||warn?C.ink:'#fff',nm=nameOf(it),z=Math.min(480,tw*(it.k==='gift'?.82:1)/(nm.length*.62),th*.42),sub=S.view.dim&&s.d>=750;t=`<g transform="rotate(${up})">`+txt(0,sub?z*.02:z*.35,nm,hl+`font-size="${n1(z)}" font-weight="700" style="fill:${f}"`)+(sub?txt(0,z*.95,`${mm(s.w)} × ${mm(s.d)} m`,hl+`font-size="${n1(Math.min(z*.72,tw/8))}" style="fill:${f}"`):'')+'</g>'}
+  return`<g ${`data-id="${it.id}"`} transform="translate(${n1(it.x)} ${n1(it.y)}) rotate(${it.a})">${body(it,bad,warn)}${t}</g>`}
+function halo(it){const[w,d]=size(it),g=gapOf(it.k)/2,A=`fill="none" stroke="${C.halo}" stroke-width="32" stroke-linecap="round" stroke-dasharray="1 110"`;
+  return isR(it.k)?`<circle cx="${n1(it.x)}" cy="${n1(it.y)}" r="${w/2+g}" ${A}/>`:`<rect x="${-w/2-g}" y="${-d/2-g}" width="${w+2*g}" height="${d+2*g}" rx="${g}" transform="translate(${n1(it.x)} ${n1(it.y)}) rotate(${it.a})" ${A}/>`}
+function dimline(x1,y1,x2,y2,s,v,col){const k=v?`M${x1-150} ${y1}h300M${x2-150} ${y2}h300`:`M${x1} ${y1-150}v300M${x2} ${y2-150}v300`,x=(x1+x2)/2,y=(y1+y2)/2;
+  return`<path d="M${x1} ${y1}L${x2} ${y2}${k}" stroke="${col}" stroke-width="28" fill="none"/>`+txt(v?x-160:x,v?y:y-160,s,`font-size="520" font-weight="600" style="fill:${col}"`+(v?` transform="rotate(-90 ${x-160} ${y})"`:''))}
+function scene(o){const t=tent(),pts=t.edge.map(p=>n1(p[0])+','+n1(p[1])).join(' '),V=S.view,bad=o.bad;let h='';
+  h+='<defs><pattern id="pole-warning" width="500" height="500" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="500" height="500" fill="#ffe3a1"/><rect width="250" height="500" fill="#ffa51f"/></pattern></defs>';h+=`<g id="guys" stroke="${o.line}" stroke-width="60" stroke-linecap="round">`+t.guys.map(g=>`<path d="M${g.slice(0,2).map(n1).join(' ')}L${g.slice(2).map(n1).join(' ')}"/>`).join('')+'</g>';
+  h+=`<clipPath id="inTent"><polygon points="${pts}"/></clipPath><g id="tent"><polygon points="${pts}" fill="#fff" stroke="${C.ink}" stroke-width="50" stroke-linejoin="round"/>`;
+  if(o.grid){let g='';for(let x=-13000;x<=13000;x+=1000)g+=`M${x} -8000V8000`;for(let y=-8000;y<=8000;y+=1000)g+=`M-14000 ${y}H14000`;h+=`<path clip-path="url(#inTent)" d="${g}" stroke="#2b2419" stroke-width="10" opacity=".13"/>`}
+  if(V.edge)h+=`<polygon id="edge-50cm" clip-path="url(#inTent)" points="${pts}" fill="none" stroke="#e2574c" stroke-opacity=".22" stroke-width="${EDGE*2}" stroke-linejoin="round"/>`;
+  h+=t.seams.map(s=>`<path d="M${s[0]} ${s[1]}L${s[2]} ${s[3]}" stroke="${C.ink}" stroke-width="14" opacity=".5"/>`).join('')+`<g fill="${C.ink}">`+t.posts.map(p=>`<circle cx="${n1(p[0])}" cy="${n1(p[1])}" r="75"/>`).join('')+'</g></g>';
+  if(V.gap)h+='<g id="spacing">'+items().filter(i=>isT(i.k)).map(halo).join('')+'</g>';
+  h+='<g id="layout">'+[...items()].sort((a,b)=>(b.k==='dance')-(a.k==='dance')).map(i=>item(i,bad?.has(i.id))).join('')+'</g>';
+  h+='<g id="poles">'+t.poles.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${t.pr}" fill="#fff" stroke="${C.ink}" stroke-width="40"/><circle cx="${p[0]}" cy="${p[1]}" r="75" fill="${C.ink}"/>`).join('')+'</g>';
+  if(V.dim){const e=t.out+500;h+='<g id="dimensions">'+dimline(-t.w/2,-t.h/2-e,t.w/2,-t.h/2-e,m2(t.w),0,o.line)+dimline(-t.w/2-e,-t.h/2,-t.w/2-e,t.h/2,m2(t.h),1,o.line)+'</g>'}
+  return h}
+const box=()=>{const t=tent(),m=t.out+1300;return{x:-t.w/2-m,y:-t.h/2-m,w:t.w+m+t.out+500,h:t.h+m+t.out+500}};
+// one frame around both tents, so switching never changes the scale
+const both=()=>{const L=Object.values(TENTS),f=k=>Math.max(...L.map(t=>t[k]/2+t.out));const w=f('w'),h=f('h');return{x:-w-1300,y:-h-1300,w:2*w+1800,h:2*h+1800}};
+function fit(){const r=$('cv').getBoundingClientRect(),b=both();if(!r.width)return;const s=Math.min(r.width/b.w,r.height/b.h);view={s,x:b.x+b.w/2,y:b.y+b.h/2}}
+function closest(it){const f=foot(it);let o=null;for(const j of items()){if(j===it)continue;const g=foot(j),r=between(f.p,g.p),d=r.d-f.r-g.r;if(!o||d<o.d){const L=r.d||1,u=[(r.q[0]-r.p[0])/L,(r.q[1]-r.p[1])/L];o={d:Math.max(0,d),j,p:[r.p[0]+u[0]*f.r,r.p[1]+u[1]*f.r],q:[r.q[0]-u[0]*g.r,r.q[1]-u[1]*g.r]}}}return o}
+function paint(){if(!view)fit();if(!view)return;const c=$('cv'),r=c.getBoundingClientRect(),w=r.width/view.s,h=r.height/view.s;
+  const bad=new Set(clashes().map(i=>i.id)),it=items().find(i=>i.id===sel);
+  let s=scene({grid:true,line:getComputedStyle($('stagebox')).getPropertyValue('--ln')||C.ink,bad});
+  if(it&&!drag?.bad){const[W,D]=size(it),px=1/view.s;s+=`<rect x="${-W/2-90}" y="${-D/2-90}" width="${W+180}" height="${D+180}" rx="100" fill="none" stroke="${C.halo}" stroke-width="${2.5*px}" transform="translate(${it.x} ${it.y}) rotate(${it.a})" pointer-events="none"/>`;
+    const hy=-D/2-90,ky=hy-30*px;s+=`<g data-rot="1" transform="translate(${it.x} ${it.y}) rotate(${it.a})"><circle cy="${ky}" r="${22*px}" fill="transparent"/><path d="M0 ${hy}V${ky}" stroke="${C.halo}" stroke-width="${2.5*px}"/><circle cy="${ky}" r="${12*px}" fill="${C.halo}" stroke="#fff" stroke-width="${2*px}"/><path transform="translate(0 ${ky}) scale(${px})" d="M4.6 -3.6A5.8 5.8 0 1 0 5.8 1M5.4 -7V-3H1.4" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g>`;
+    const n=drag?.rot?null:closest(it);if(n&&n.d>20){const x=(n.p[0]+n.q[0])/2,y=(n.p[1]+n.q[1])/2,z=13*px;s+=`<g pointer-events="none"><path d="M${n.p}L${n.q}" stroke="${C.halo}" stroke-width="${2.5*px}"/><rect x="${x-29*px}" y="${y-10*px}" width="${58*px}" height="${20*px}" rx="${5*px}" fill="${C.halo}"/>`+txt(x,y+4.5*px,m2(n.d),`font-size="${z}" font-weight="700" style="fill:#fff"`)+'</g>'}}
+  c.setAttribute('viewBox',[view.x-w/2,view.y-h/2,w,h].join(' '));c.innerHTML=s;return bad}
+// ---------- panel
+const NUM={gift:[['w','Length (m)',.5,6,.1,1000],['d','Width (m)',.3,2,.1,1000]],cake:[['dia','Diameter (m)',.4,2.5,.1,1000]],standing:[['count','Number of tables',0,60,1,1],['people','People per table',1,12,1,1],['dia','Diameter (m)',.4,1.5,.1,1000]],round:[['count','Number of tables',0,60,1,1],['people','People per table',1,20,1,1],['dia','Diameter (m)',.4,4,.1,1000]],rect:[['count','Number of tables',0,60,1,1],['people','People per table',1,40,1,1],['w','Length (m)',.5,10,.1,1000],['d','Width (m)',.4,3,.1,1000]],stage:[['w','Width (m)',.5,13,.1,1000],['d','Depth (m)',.5,10,.1,1000]],dance:[['w','Width (m)',1,13,.5,1000],['d','Depth (m)',1,20,.5,1000]],bar:[['w','Length (m)',.5,12,.1,1000],['d','Depth (m)',.3,5,.1,1000]]};
+const inputs=(k,id)=>NUM[k].map(([p,l,a,b,st,u])=>{const i=(id||k)+'-'+p;return`<div class="row"><label for="${i}">${l}</label><span class="num"><button type="button" data-s="-1" aria-label="Less: ${l}">−</button><input id="${i}" type="number" inputmode="decimal" min="${a}" max="${b}" step="${st}" data-k="${k}" data-b="${id||''}" data-p="${p}" data-u="${u}"><button type="button" data-s="1" aria-label="More: ${l}">+</button></span></div>`}).join('');
+const target=e=>e.dataset.b?S.bars.find(b=>b.id===e.dataset.b):S[e.dataset.k];
+for(const k of['round','rect','standing','stage','dance','gift','cake'])$('f-'+k).innerHTML=inputs(k);
+function fields(){$('name').value=S.name;$('barlist').innerHTML=S.bars.map((b,i)=>`<div>${S.bars.length>1?`<div class="head" style="margin-top:8px"><strong>Bar ${i+1}</strong><button class="link" data-rm="${b.id}" aria-label="Remove bar ${i+1}">Remove</button></div>`:''}${inputs('bar',b.id)}<button class="tile" id="t-${b.id}" data-tile="bar" data-bar="${b.id}"></button></div>`).join('')||'<p class="note">No bars yet.</p>';
+  document.querySelectorAll('input[data-p]').forEach(e=>e.value=+(target(e)[e.dataset.p]/e.dataset.u).toFixed(3));$('gap').value=S.gap/10;$('sgap').value=S.sgap/10;$('heads').checked=S.rect.heads;for(const v in S.view)$('v-'+v).checked=S.view[v]}
+function icon(k,b){const it={k,b,a:0,x:0,y:0},[w,d]=size(it),m=Math.max(w,d)*1.06;return`<svg viewBox="${-m/2} ${-m/2} ${m} ${m}" aria-hidden="true">${body(it)}</svg>`}
+const live=(D,ok='')=>{clearTimeout(timer);const w=!D.bad&&onPole(D.it),m=$('msgin');m.className=D.bad?'err':w?'warn':'';m.textContent=D.bad||(w?`Warning: ${nameOf(D.it)} is on a centre pole`:ok)};
+function say(t,err,btn){$('msgin').className=err?'err':'';$('msgin').textContent=t;if(btn)$('msgin').append(btn);clearTimeout(timer);if(t&&!btn)timer=setTimeout(()=>{$('msgin').textContent='';draw()},4000)}
+function draw(){const bad=paint(),t=tent();
+  document.querySelectorAll('[data-tile]').forEach(e=>{const k=e.dataset.tile,b=e.dataset.bar,n=left(k,b),tot=isT(k)?S[k].count:1;e.disabled=n<1;
+    e.innerHTML=icon(k,b)+`<span>${n<1?(tot?isT(k)?`All ${tot} placed`:'In the drawing':'None to place'):'Drag into the tent'}<small>${n<1?(tot?isT(k)?'Raise the number to add more':'Take it out to place it again':'Raise the number to add tables'):(isT(k)?`${n} of ${tot} left, `:'')+'or tap to place'}</small></span>`});
+  $('gapv').textContent=m2(S.gap);$('sgapv').textContent=m2(S.sgap);$('tentA').setAttribute('aria-pressed',S.tent==='A');$('tentB').setAttribute('aria-pressed',S.tent==='B');
+  const pr=Math.PI*S.round.dia/S.round.people,h=S.rect.heads?Math.min(2,S.rect.people):0,k=Math.ceil((S.rect.people-h)/2),pc=k?S.rect.w/k:1e4;
+  const nt=(id,p,sz)=>{$(id).className='note'+(p<550?' warn':'');$(id).textContent=(p>9e3?'':`${Math.round(p/10)} cm of table edge per person${p<550?', which is tight. About 60 cm is comfortable.':'.'} `)+`With chairs: ${mm(sz[0])}${sz[0]===sz[1]?' m across':' × '+mm(sz[1])+' m'}.`};
+  nt('n-round',pr,size({k:'round'}));nt('n-rect',pc,size({k:'rect'}));
+  {const c=S.standing,tight=Math.PI*(c.dia+550)/c.people<430;$('n-standing').className='note'+(tight?' warn':'');$('n-standing').textContent=`${tight?'Tight: people would overlap around this table. ':''}With people around it: ${mm(c.dia+2*CD)} m across.`}
+  const T=items().filter(i=>seated(i.k)),sn=items().filter(i=>i.k==='standing').length,seats=T.reduce((s,i)=>s+spec(i).people,0),want=S.round.count*S.round.people+S.rect.count*S.rect.people;
+  $('count').textContent=`${seats} of ${want} seats placed${S.standing.count?`, ${sn*S.standing.people} standing`:''}`;
+  const it=items().find(i=>i.id===sel);$('sel').hidden=!it;$('view').hidden=!!it;$('dup').hidden=!(it&&isT(it.k));
+  if(it){const g=closest(it);$('info').textContent=`${nameOf(it)}: ${mm(Math.max(0,edgeGap(foot(it))))} m to the tent edge${g?`, ${mm(g.d)} m to ${nameOf(g.j).toLowerCase()}`:''}`}else $('info').textContent=`${t.name}: ${T.length} tables${sn?` and ${sn} standing`:''}. Click an item to rotate or edit it.`;
+  $('undo').disabled=hi<1;$('redo').disabled=hi>=hist.length-1;
+  $('fill').disabled=!(['round','rect','standing','stage','dance','gift','cake'].some(k=>left(k)>0)||S.bars.some(b=>left('bar',b.id)));$('clear').disabled=!items().length;
+  if(!drag&&bad?.size){const b=document.createElement('button');b.id='fix';b.textContent='Move to free spots';b.onclick=fix;const o=items().find(i=>bad.has(i.id));b.textContent=bad.size>1?'Move to free spots':'Move to a free spot';say(bad.size>1?`${bad.size} items in red no longer fit here`:`${nameOf(o)}: ${why(o).replace(/^./,c=>c.toLowerCase())}`,true,b)}
+  else if(!drag){const m=$('msgin'),w=poleMsg();if($('fix')||m.className==='warn')say('');if(w&&!m.textContent){m.className='warn';m.textContent='Warning: '+w}}}
+function fix(){let out=0;for(let g=0;g<4;g++){const L=clashes();if(!L.length)break;for(const it of L){if(!why(it))continue;if(settle(it,it.x,it.y,2500,true)){if(g===3){S.items[S.tent]=items().filter(i=>i!==it);out++}else{const o=[it.x,it.y];if(!scan(it,(x,y)=>len([x,y],o))){[it.x,it.y]=o;S.items[S.tent]=items().filter(i=>i!==it);out++}}}}}
+  say(out?`${out} item${out>1?'s':''} didn’t fit and went back to the left panel`:'Everything fits again',out>0);commit()}
+function trim(){for(const T in S.items){for(const k of['round','rect','standing']){let n=0;S.items[T]=S.items[T].filter(i=>i.k!==k||++n<=S[k].count)}S.items[T]=S.items[T].filter(i=>i.k!=='bar'||S.bars.some(b=>b.id===i.b))}}
+// ---------- panel events
+function read(e,final){const a=+e.min,b=+e.max;let v=parseFloat(e.value);if(!final&&!(v>=a&&v<=b))return;if(!(v>=a))v=isNaN(v)?target(e)[e.dataset.p]/e.dataset.u:a;v=Math.min(b,v);if(e.dataset.u==='1')v=Math.round(v);if(final)e.value=+v.toFixed(3);target(e)[e.dataset.p]=Math.round(v*e.dataset.u);
+  if(final){trim();commit()}else if(e.dataset.p!=='count')draw()}
+$('panel').addEventListener('input',e=>{if(e.target.dataset.p)read(e.target);if(e.target.id==='gap'||e.target.id==='sgap'){S[e.target.id]=e.target.value*10;draw()}});
+$('panel').addEventListener('change',e=>{if(e.target.dataset.p)read(e.target,1);if(e.target.id==='gap'||e.target.id==='sgap')commit();if(e.target.id==='heads'){S.rect.heads=e.target.checked;commit()}});
+$('panel').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.s){const i=b.parentNode.querySelector('input');i.value=+((parseFloat(i.value)||0)+b.dataset.s*i.step).toFixed(3);read(i,1)}
+  if(b.dataset.rm){S.bars=S.bars.filter(x=>x.id!==b.dataset.rm);trim();fields();commit()}
+  if(b.dataset.tile&&e.detail===0)tap(b)});
+$('name').oninput=e=>{S.name=e.target.value.slice(0,50);save()};$('name').onchange=()=>commit();
+$('addbar').onclick=()=>{const p=S.bars.at(-1);S.bars.push({id:'b'+S.next++,w:p?.w||2800,d:p?.d||1000});fields();commit()};
+for(const t of['A','B'])$('tent'+t).onclick=()=>{S.tent=t;sel=null;commit()};
+function tap(b){const it=placeOne(b.dataset.tile,b.dataset.bar);if(it){sel=it.id;commit()}else say('No free spot left for this one. Try less space between tables.',true)}
+// ---------- drag
+const at=e=>{const r=$('cv').getBoundingClientRect();return{x:view.x+(e.clientX-r.left-r.width/2)/view.s,y:view.y+(e.clientY-r.top-r.height/2)/view.s,over:e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom}};
+$('panel').addEventListener('pointerdown',e=>{const b=e.target.closest('[data-tile]');if(!b||b.disabled||e.button)return;
+  const it=make(b.dataset.tile,b.dataset.bar),[w,d]=size(it);if(!isR(it.k)&&it.k!=='gift')it.a=90;
+  const G=$('ghost'),k=view.s;G.innerHTML=`<svg width="${w*k}" height="${d*k}" viewBox="${-w/2} ${-d/2} ${w} ${d}" style="overflow:visible;transform:rotate(${it.a}deg)">${body(it)}</svg>`;
+  drag={it,isNew:true,tile:b,ox:0,oy:0,sx:e.clientX,sy:e.clientY};b.setPointerCapture(e.pointerId)});
+$('cv').addEventListener('pointerdown',e=>{if(e.button)return;const g=e.target.closest('[data-id]'),p=at(e);$('cv').setPointerCapture(e.pointerId);
+  if(e.target.closest('[data-rot]')&&cur()){const it=cur();drag={rot:true,it,from:[it.x,it.y],a:it.a,sx:e.clientX,sy:e.clientY,bad:''};return}
+  if(g){const it=items().find(i=>i.id===g.dataset.id);sel=it.id;drag={it,ox:it.x-p.x,oy:it.y-p.y,from:[it.x,it.y],sx:e.clientX,sy:e.clientY,bad:why(it)}}else drag={pan:true,vx:view.x,vy:view.y,sx:e.clientX,sy:e.clientY};draw()});
+addEventListener('pointermove',e=>{const D=drag;if(!D)return;if(!D.moved&&Math.hypot(e.clientX-D.sx,e.clientY-D.sy)<4)return;D.moved=true;
+  if(D.pan){view.x=D.vx-(e.clientX-D.sx)/view.s;view.y=D.vy-(e.clientY-D.sy)/view.s;paint();return}
+  const p=at(e),G=$('ghost');
+  if(D.rot){const it=D.it,[x,y]=D.from,g=e.shiftKey?1:15;it.x=x;it.y=y;it.a=((Math.round((Math.atan2(p.x-x,y-p.y)*180/Math.PI)/g)*g)%360+360)%360;
+    // turn on the spot; if that is blocked, shift to the nearest free spot
+    D.bad=why(it)&&settle(it,x,y);if(D.bad){it.x=x;it.y=y}draw();live(D,it.a+'°');return}
+  if(D.isNew){const has=items().includes(D.it);if(p.over&&!has){items().push(D.it);sel=D.it.id}if(!p.over&&has){items().splice(items().indexOf(D.it),1);sel=null;D.bad='';say('')}
+    G.style.display=p.over?'none':'block';G.style.left=e.clientX+'px';G.style.top=e.clientY+'px';if(!p.over){draw();return}}
+  D.bad=settle(D.it,p.x+D.ox,p.y+D.oy);draw();live(D)});
+function drop(cancel){const D=drag;if(!D)return;drag=null;$('ghost').style.display='none';if(D.pan){if(!D.moved)sel=null;draw();return}
+  if(D.isNew){if(!D.moved){if(!cancel)tap(D.tile);return}const has=items().includes(D.it);if(has&&(D.bad||cancel)){items().splice(items().indexOf(D.it),1);sel=null;say(D.bad||'',true)}if(has&&!D.bad&&!cancel){say('');commit()}else draw();return}
+  if(D.moved&&(cancel||D.bad&&!D.rot)){[D.it.x,D.it.y]=D.from;if(D.rot)D.it.a=D.a;say((D.bad||'Cancelled')+'. Moved back.',true);draw();return}
+  say('');if(D.moved)commit();else draw()}
+addEventListener('pointerup',()=>drop());addEventListener('pointercancel',()=>drop(true));
+// ---------- selected item, keys, zoom
+const cur=()=>items().find(i=>i.id===sel);
+function turn(d){const it=cur();if(!it)return;const o={...it};it.a=(it.a+d+360)%360;if(why(it)&&settle(it,it.x,it.y)){it.x=o.x;it.y=o.y}commit()} // always turns; shown in red if it doesn't fit there
+function take(){const it=cur();if(!it)return;S.items[S.tent]=items().filter(i=>i!==it);sel=null;commit()}
+$('r9').onclick=()=>turn(90);$('rl').onclick=()=>turn(-15);$('rr').onclick=()=>turn(15);$('del').onclick=take;
+$('dup').onclick=()=>{const it=cur();if(!it)return;const c={...it,id:'i'+S.next++},[w]=size(it);items().push(c);const g=w+gapOf(it.k);
+  const ok=[[g,0],[-g,0],[0,g],[0,-g]].some(([x,y])=>!settle(c,it.x+x,it.y+y,0,true))||scan(c,(x,y)=>len([x,y],[it.x,it.y]));
+  if(!ok){items().pop();say('No free spot for another one',true);return}if(left(it.k)<0)S[it.k].count++;sel=c.id;fields();commit()};
+$('undo').onclick=()=>go(-1);$('redo').onclick=()=>go(1);
+$('clear').onclick=()=>{S.items[S.tent]=[];sel=null;say('Drawing cleared. Undo brings it back.');commit()};
+$('fill').onclick=()=>{const m=fill();sel=null;commit();m.length?say(`Couldn’t fit ${m.join(', ')} with the spacing you chose`,true):say('Everything is placed')};
+addEventListener('keydown',e=>{if(e.target.matches('input'))return;const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&(k==='z'||k==='y')){e.preventDefault();go(k==='y'||e.shiftKey?1:-1);return}
+  if(e.ctrlKey||e.metaKey||drag)return;const it=cur();if(!it)return;const a={arrowleft:[-100,0],arrowright:[100,0],arrowup:[0,-100],arrowdown:[0,100]}[k];
+  if(a){e.preventDefault();const o=[it.x,it.y];it.x+=a[0];it.y+=a[1];const w=why(it);if(w){[it.x,it.y]=o;say(w,true);draw()}else commit()}
+  else if(k==='r')turn(e.shiftKey?-15:15);else if(k==='delete'||k==='backspace'){e.preventDefault();take()}else if(k==='escape'){sel=null;draw()}});
+function zoom(f,p){if(!view)return;const s=Math.max(.008,Math.min(.4,view.s*f)),q=p||{x:view.x,y:view.y},r=view.s/s;view={s,x:q.x+(view.x-q.x)*r,y:q.y+(view.y-q.y)*r};paint()}
+$('cv').addEventListener('wheel',e=>{e.preventDefault();zoom(Math.exp(-e.deltaY*.0015),at(e))},{passive:false});
+$('zin').onclick=()=>zoom(1.3);$('zout').onclick=()=>zoom(1/1.3);$('zfit').onclick=()=>{fit();paint()};
+$('view').addEventListener('change',e=>{S.view[e.target.id.slice(2)]=e.target.checked;commit()});
+// ---------- export
+function sheet(){const b=box(),t=tent(),T=items().filter(i=>seated(i.k)),ns=items().filter(i=>i.k==='standing').length,nr=T.filter(i=>i.k==='round').length,nq=T.length-nr,L=[];
+  if(nr)L.push(`${nr} round table${nr>1?'s':''}, ${mm(S.round.dia)} m diameter, ${S.round.people} people each`);
+  if(nq)L.push(`${nq} rectangular table${nq>1?'s':''}, ${mm(S.rect.w)} × ${mm(S.rect.d)} m, ${S.rect.people} people each`);
+  if(ns)L.push(`${ns} standing table${ns>1?'s':''}, ${mm(S.standing.dia)} m diameter, ${S.standing.people} people each`);
+  for(const i of items())if(!isT(i.k)){const s=spec(i);L.push(`${nameOf(i)}, ${i.k==='cake'?mm(s.dia)+' m diameter':mm(s.w)+' × '+mm(s.d)+' m'}`)}
+  if(T.length)L.push(`At least ${mm(S.gap)} m between tables, chair to chair`);if(ns)L.push(`At least ${mm(S.sgap)} m between standing tables, person to person`);
+  if(poleMsg())L.push('Warning: '+poleMsg());
+  const W=Math.max(b.w,19000),x=b.x+b.w/2-W/2,top=2300,H=b.h+top+L.length*750+2600,y=b.y-top,by=b.y+b.h,l=x+900,tx=(X,Y,s,z,w=400)=>`<text x="${X}" y="${Y}" ${FONT} font-size="${z}" font-weight="${w}" fill="${C.ink}">${esc(s)}</text>`;
+  const head=`${S.name.trim()?S.name.trim()+', ':''}${t.name}: ${T.reduce((a,i)=>a+spec(i).people,0)} seats at ${T.length} tables${ns?`, ${ns} standing table${ns>1?'s':''}`:''}`;
+  let s=`<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="#fff"/>`+tx(l,y+1500,head,Math.min(1000,(W-1800)/(head.length*.56)),700)+scene({line:C.ink});
+  L.forEach((q,i)=>s+=tx(l,by+500+i*750,q,540));const sy=by+L.length*750+900;
+  for(let i=0;i<5;i++)s+=`<rect x="${l+i*1000}" y="${sy}" width="1000" height="200" fill="${i%2?'#fff':C.ink}" stroke="${C.ink}" stroke-width="25"/>`;s+=tx(l,sy+750,'0',450)+tx(l+4700,sy+750,'5 m',450);
+  return{w:W,h:H,s:`<svg xmlns="http://www.w3.org/2000/svg" width="${n1(W/100)}mm" height="${n1(H/100)}mm" viewBox="${n1(x)} ${n1(y)} ${n1(W)} ${n1(H)}"><title>${t.name} layout, 1:100, units in mm</title>${s}</svg>`}}
+async function raster(type){const q=sheet(),z=.125,im=new Image(),u=URL.createObjectURL(new Blob([q.s.replace(/width="[\d.]+mm" height="[\d.]+mm"/,`width="${Math.round(q.w*z)}" height="${Math.round(q.h*z)}"`)],{type:'image/svg+xml'}));
+  try{await new Promise((a,b)=>{im.onload=a;im.onerror=b;im.src=u});const c=document.createElement('canvas');c.width=Math.round(q.w*z);c.height=Math.round(q.h*z);const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,type,.93))}finally{URL.revokeObjectURL(u)}}
+const DL=window.claude?.use?window.claude.use('downloads').catch(()=>null):null;
+const slug=()=>S.name.trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'').toLowerCase();
+async function send(filename,make){try{const data=await make();
+  if(DL){const d=await DL;if(!d){say('Saving files isn’t available in this view. Open the page in claude.ai.',true);return}await d.save({filename,data});say('Saved '+filename)}
+  else{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);say('Saved '+filename)}}
+  catch(e){say(e?.code==='declined'?'Save cancelled':e?.code==='rate_limited'?'Another save is still open. Try again in a moment.':'The file couldn’t be saved. Please try again.',e?.code!=='declined')}}
+const out=ext=>send(`${slug()?slug()+'-':''}tent-${S.tent.toLowerCase()}-layout.${ext}`,()=>ext==='svg'?new Blob([sheet().s],{type:'image/svg+xml'}):raster(ext==='png'?'image/png':'image/jpeg'));
+// ---------- design files
+const APP='tent-layout-planner';
+// Rebuild a design from outside data field by field: only known keys, numbers within range, fresh ids.
+function clean(d){if(!d||typeof d!=='object'||!d.items||!Array.isArray(d.items.A)||!Array.isArray(d.items.B)||!Array.isArray(d.bars))return null;
+  const o=fresh(),num=(v,a,b,z)=>typeof v==='number'&&isFinite(v)?Math.min(b,Math.max(a,v)):z;
+  o.name=typeof d.name==='string'?d.name.slice(0,50):'';o.tent=d.tent==='B'?'B':'A';o.gap=num(d.gap,0,3000,o.gap);
+  const dims=(k,src,dst)=>{for(const[p,,a,b,,u]of NUM[k])dst[p]=Math.round(num(src?.[p],a*u,b*u,dst[p]));return dst};
+  o.sgap=num(d.sgap,0,3000,o.sgap);for(const k of['round','rect','standing','stage','dance','gift','cake'])dims(k,d[k],o[k]);o.rect.heads=d.rect?.heads!==false;
+  for(const v in o.view)if(typeof d.view?.[v]==='boolean')o.view[v]=d.view[v];
+  const ids=new Map();o.bars=d.bars.slice(0,30).map(b=>{const id='b'+o.next++;ids.set(b?.id,id);return dims('bar',b,{id,w:2800,d:1000})});
+  for(const T of['A','B']){const used=new Set();for(const i of d.items[T].slice(0,300)){if(!i||!['round','rect','standing','stage','dance','gift','cake','bar'].includes(i.k))continue;
+    const b=i.k==='bar'?ids.get(i.b):null,one=b||i.k;if(i.k==='bar'&&!b)continue;if(!isT(i.k)){if(used.has(one))continue;used.add(one)}
+    let x=num(i.x,-2e4,2e4,null),y=num(i.y,-2e4,2e4,null),a=num(i.a,-3600,3600,0);if(x===null||y===null)continue;
+    if(T==='A'&&d.v!==2){[x,y]=[y,-x];a-=90} // layouts from before tent A was turned
+    o.items[T].push({id:'i'+o.next++,k:i.k,...(b?{b}:{}),x,y,a:((a%360)+360)%360})}
+    for(const k of['round','rect','standing']){let n=0;o.items[T]=o.items[T].filter(i=>i.k!==k||++n<=o[k].count)}}
+  return o}
+const pack=()=>JSON.stringify({app:APP,version:1,design:JSON.parse(pristine())},null,1);
+$('keep').onclick=()=>send(`${slug()||'tent-layout'}.json`,()=>new Blob([pack()],{type:'application/json'}));
+$('open').onclick=()=>$('file').click();
+async function load(f){if(!f)return;const no=t=>say(t,true);if(f.size>2e6)return no('That file is too large to be a saved design');let j;
+  try{j=JSON.parse(await f.text())}catch{return no('That isn’t a design file. Choose a .json file made with Save design.')}
+  if(j?.app!==APP)return no('That file wasn’t made with this planner');if(j.version>1)return no('That design was made with a newer version. Reload this page and try again.');
+  const d=clean(j.design);if(!d)return no('That design file is damaged and can’t be opened');
+  S=d;sel=null;say('');fields();fit();commit();if(!$('fix'))say(`Opened ${S.name||f.name}. Undo brings back your previous design.`)}
+$('file').onchange=e=>{const f=e.target.files[0];e.target.value='';load(f)};
+addEventListener('dragover',e=>{if([...e.dataTransfer?.types||[]].includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{if(e.dataTransfer?.files.length){e.preventDefault();load(e.dataTransfer.files[0])}});
+$('xpng').onclick=()=>out('png');$('xjpg').onclick=()=>out('jpg');$('xsvg').onclick=()=>out('svg');
+// ---------- start
+function start(d){let first=false,s=clean(d);if(!s)try{s=clean(JSON.parse(localStorage.getItem(KEY)))}catch{}
+  if(s)S=s;else{S=fresh();fill();first=true}fields();fit();commit();if(first)say('Example layout. Drag anything, or press Clear to start empty.')}
+const ro=new ResizeObserver(()=>{if(hi<0)return;fit();paint()});ro.observe($('stagebox'));
+const hot=window.claude?.hot;hot?.ready?hot.ready(start):start(hot?.data);
+}
+</script></body></html>
